@@ -1,0 +1,69 @@
+import { cx } from "../../components/ui";
+import { date, intervalName, naira, planName } from "../../lib/format";
+import type { BusinessPlan } from "./types";
+import type { Milestone } from "../../lib/types";
+
+// What plan a business is on, as a chip with words (never colour alone).
+export function PlanChip({ b }: { b: BusinessPlan }) {
+  if (b.state === "none") {
+    return <span className="inline-flex rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600 ring-1 ring-inset ring-gray-200">No plan</span>;
+  }
+  const lapsed = b.state === "lapsed";
+  return (
+    <span
+      className={cx(
+        "inline-flex rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset",
+        lapsed ? "bg-amber-50 text-amber-700 ring-amber-200" : "bg-indigo-50 text-indigo-700 ring-indigo-200"
+      )}
+    >
+      {planName(b.plan)}
+      {lapsed ? " · lapsed" : ` · ${intervalName(b.interval)}`}
+    </span>
+  );
+}
+
+// "Renews 3 Dec 2026", "Ends 3 Dec 2026", "Lapsed 3 Dec 2026".
+export function PlanTiming({ b }: { b: BusinessPlan }) {
+  if (b.state === "none" || !b.periodEnd) return <span className="text-gray-400">—</span>;
+  const when = date(b.periodEnd);
+  if (b.state === "lapsed") return <span className="text-amber-700">Lapsed {when}</span>;
+  if (b.subscriptionStatus === "cancelled") return <span className="text-gray-600">Ends {when}</span>;
+  if (b.subscriptionStatus === "past_due") return <span className="text-red-600">Payment due · {when}</span>;
+  return <span className="text-gray-600">{b.autoRenews ? "Renews" : "Paid to"} {when}</span>;
+}
+
+export const TENANT_STATUS: Record<string, string> = {
+  active: "Live",
+  provisioning: "Setting up",
+  suspended: "Suspended",
+};
+
+// Progress toward the affiliate's next milestone bonus.
+export function MilestoneBar({ m, compact }: { m: Milestone; compact?: boolean }) {
+  const pct = Math.max(0, Math.min(100, ((m.qualifyingRevenue - m.reached * m.step) / m.step) * 100));
+  return (
+    <div className={compact ? "w-40" : ""}>
+      <div className="flex items-baseline justify-between gap-2 text-xs">
+        <span className="tabular-nums text-gray-900">
+          {naira(m.qualifyingRevenue)} <span className="text-gray-400">/ {naira(m.nextTarget)}</span>
+        </span>
+        <span className="tabular-nums text-gray-500">{Math.round(pct)}%</span>
+      </div>
+      <div
+        className="mt-1 h-1.5 overflow-hidden rounded-full bg-gray-100"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(pct)}
+        aria-label="Progress to next milestone"
+      >
+        <div className="h-full rounded-full bg-indigo-600" style={{ width: `${pct}%` }} />
+      </div>
+      {!compact && (
+        <div className="mt-1 text-[11px] text-gray-500">
+          {m.reached} milestone{m.reached === 1 ? "" : "s"} reached · {naira(m.toNext)} to the next
+        </div>
+      )}
+    </div>
+  );
+}
