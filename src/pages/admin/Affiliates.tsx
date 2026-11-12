@@ -26,7 +26,7 @@ export default function Affiliates() {
       <PageHeader title="Affiliates" subtitle="Every partner and how they're performing" />
       <Card>
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap gap-2">
+          <div className="tab-scroll gap-2">
             {STATUSES.map((s) => (
               <button
                 key={s || "all"}

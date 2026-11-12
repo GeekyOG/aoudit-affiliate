@@ -27,7 +27,7 @@ export default function Referrals() {
         <Loading />
       ) : (
         <Card>
-          <div className="mb-4 flex flex-wrap gap-2">
+          <div className="tab-scroll mb-4 gap-2">
             {FILTERS.map((f) => (
               <button
                 key={f.key}

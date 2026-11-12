@@ -2,6 +2,26 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Tab/filter bars: one row that scrolls sideways instead of wrapping. */
+.tab-scroll {
+  display: flex;
+  flex-wrap: nowrap;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.tab-scroll::-webkit-scrollbar {
+  display: none;
+}
+.tab-scroll > * {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 body {
   @apply bg-gray-50 text-gray-900 antialiased;
 }

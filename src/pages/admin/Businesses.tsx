@@ -51,7 +51,7 @@ export default function Businesses() {
       <PageHeader title="Businesses" subtitle="Every registered business and the plan it's on" />
       <Card>
         <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap gap-2">
+          <div className="tab-scroll gap-2">
             {chips.map((c) => (
               <button
                 key={c.key || "all"}

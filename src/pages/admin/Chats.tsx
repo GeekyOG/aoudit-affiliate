@@ -155,7 +155,7 @@ export default function Chats() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[340px_1fr]">
         <Card className={cx("!p-0", !!selectedId && "hidden lg:block")}>
           <div className="space-y-3 border-b border-gray-100 p-4">
-            <div className="flex flex-wrap gap-2">
+            <div className="tab-scroll gap-2">
               {(["open", "closed", ""] as const).map((s) => (
                 <button key={s || "all"} type="button" aria-pressed={status === s} onClick={() => setStatus(s)} className={chip(status === s)}>
                   {s === "open" ? "Open" : s === "closed" ? "Closed" : "All"}
