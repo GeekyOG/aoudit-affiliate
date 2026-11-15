@@ -1,0 +1,90 @@
+# Builds the affiliates app and deploys it to the VPS on every push to main (or by
+# hand from the Actions tab). Setup: CICD-AND-MONITORING.md in the project root.
+#
+# Repository secrets: SSH_PRIVATE_KEY, SSH_KNOWN_HOSTS, SERVER_HOST, SERVER_USER
+# Repository variables: API_BASE_URL (https://api.aoudit.com/api)
+#                       SITE_CHECK_URL (https://partners.aoudit.com)
+#                       SITE_URL       (https://aoudit.com — the marketing website)
+name: Deploy affiliates app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-affiliates
+  cancel-in-progress: false
+
+env:
+  TARGET_DIR: /var/www/partners
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      # VITE_TENANT_SUBDOMAIN must stay unset: the workspace comes from the
+      # hostname in production.
+      - name: Build
+        env:
+          VITE_API_BASE_URL: ${{ vars.API_BASE_URL }}
+          VITE_SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          test -n "$VITE_API_BASE_URL" || { echo "::error::Set the API_BASE_URL repository variable."; exit 1; }
+          npm run build
+          grep -rqF "$VITE_API_BASE_URL" dist || { echo "::error::API URL is missing from the build."; exit 1; }
+
+      - name: Set up SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          # Tolerate Windows line endings and a missing final newline in the pasted key.
+          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/ci_key
+          chmod 600 ~/.ssh/ci_key
+          ssh-keygen -y -f ~/.ssh/ci_key > /dev/null 2>&1 || {
+            # Describe what was pasted without revealing it: the BEGIN/END
+            # header lines are identical for every key of a type.
+            chars=$(wc -c < ~/.ssh/ci_key | tr -d ' ')
+            lines=$(wc -l < ~/.ssh/ci_key | tr -d ' ')
+            first=$(head -1 ~/.ssh/ci_key | grep -oE '^(-----[A-Z ]+-----|ssh-[a-z0-9]+)' || echo "(not a key header)")
+            last=$(tail -1 ~/.ssh/ci_key | grep -oE '^-----[A-Z ]+-----' || echo "(not a key footer)")
+            echo "SSH_PRIVATE_KEY secret: $chars characters, $lines lines; starts with: $first; ends with: $last"
+            [ "$chars" -le 1 ] && echo "::error::The SSH_PRIVATE_KEY secret is empty or missing in this repo (check the name, and that it's under Secrets, not Variables)."
+            echo "::error::The SSH_PRIVATE_KEY secret isn't a valid private key. A correct one is about 400 characters, 7 lines, starting with the "BEGIN OPENSSH PRIVATE KEY" line. On your Mac run: pbcopy < ~/.ssh/aoudit_ci  then paste it as the secret."
+            exit 1
+          }
+          printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          cat >> ~/.ssh/config <<EOF
+          Host server
+            HostName ${{ secrets.SERVER_HOST }}
+            User ${{ secrets.SERVER_USER }}
+            IdentityFile ~/.ssh/ci_key
+            IdentitiesOnly yes
+          EOF
+
+      # New hashed assets go up first and index.html last, so a visitor
+      # never gets an index.html that points at files not uploaded yet.
+      # Old assets are removed only after the new index.html is live.
+      - name: Upload
+        run: |
+          rsync -az --exclude index.html dist/ server:$TARGET_DIR/
+          rsync -az dist/index.html server:$TARGET_DIR/index.html
+          rsync -az --delete dist/ server:$TARGET_DIR/
+
+      - name: Check the site
+        run: |
+          curl -fsS -m 15 "${{ vars.SITE_CHECK_URL }}/" | grep -qi "<div id=\"root\"" \
+            || { echo "::error::${{ vars.SITE_CHECK_URL }} did not serve the app."; exit 1; }
+          echo "Site is serving the app."
