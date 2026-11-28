@@ -4,7 +4,7 @@ import { Search } from "lucide-react";
 import { useApi } from "../../lib/useApi";
 import { date, naira } from "../../lib/format";
 import { Card, Empty, ErrorNote, Loading, PageHeader, Table, cx } from "../../components/ui";
-import { PlanChip, PlanTiming, TENANT_STATUS } from "./bits";
+import { ContactLines, PlanChip, PlanTiming, TENANT_STATUS } from "./bits";
 import type { BusinessRow } from "./types";
 
 // Every business registered on the platform and the plan it's on.
@@ -77,7 +77,7 @@ export default function Businesses() {
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Name, subdomain or owner email"
+              placeholder="Name, subdomain, email or phone"
               aria-label="Search businesses"
               className="min-w-0 flex-1 outline-none"
             />
@@ -89,17 +89,17 @@ export default function Businesses() {
         ) : !rows.length ? (
           <Empty>No businesses match.</Empty>
         ) : (
-          <Table head={["Business", "Plan", "Subscription", "Status", "Registered", "Referred by", "Total paid"]}>
+          <Table head={["Business", "Contact", "Plan", "Subscription", "Status", "Registered", "Referred by", "Total paid"]}>
             {rows.map((b) => (
               <tr key={b.id}>
                 <td className="py-2.5 pr-4">
                   <Link to={`/admin/businesses/${b.id}`} className="font-medium hover:text-indigo-600">
                     {b.name}
                   </Link>
-                  <div className="text-xs text-gray-500">
-                    <span className="font-mono">{b.subdomain}</span>
-                    {b.ownerEmail && <> · {b.ownerEmail}</>}
-                  </div>
+                  <div className="font-mono text-xs text-gray-500">{b.subdomain}</div>
+                </td>
+                <td className="py-2.5 pr-4 text-xs">
+                  <ContactLines b={b} />
                 </td>
                 <td className="whitespace-nowrap py-2.5 pr-4"><PlanChip b={b} /></td>
                 <td className="whitespace-nowrap py-2.5 pr-4 text-xs"><PlanTiming b={b} /></td>

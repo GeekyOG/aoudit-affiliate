@@ -37,6 +37,10 @@ export interface BusinessRow extends BusinessPlan {
   subdomain: string;
   status: "provisioning" | "active" | "suspended";
   ownerEmail: string | null;
+  ownerName: string | null;
+  ownerPhone: string | null;
+  businessPhone: string | null;
+  businessEmail: string | null;
   createdAt: string;
   tenantPlan: string;
   maxBranches: number;

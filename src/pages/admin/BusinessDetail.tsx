@@ -49,6 +49,8 @@ export default function BusinessDetail() {
           />
         </div>
 
+        <ContactCard b={b} />
+
         <FreeAccessCard b={b} onChanged={reload} />
 
         <AccessCard b={b} onChanged={reload} />
@@ -233,6 +235,50 @@ function FreeAccessCard({ b, onChanged }: { b: BusinessRow; onChanged: () => voi
       </form>
       <p className="mt-2 text-xs text-gray-500">Every feature at the top plan's limits. Takes effect within 30 seconds.</p>
       {err && <p className="mt-3 text-sm text-red-600">{err}</p>}
+    </Card>
+  );
+}
+
+// How to reach the business: its owner's account, and the phone and email it
+// put in its own Settings (shown on its receipts and online store).
+function ContactCard({ b }: { b: BusinessRow }) {
+  const row = (label: string, value: string | null, href?: string) => (
+    <div>
+      <dt className="text-xs text-gray-500">{label}</dt>
+      <dd className="mt-0.5 break-all text-sm">
+        {value ? (
+          href ? <a href={href} className="font-medium text-gray-900 hover:text-indigo-600">{value}</a> : <span className="font-medium text-gray-900">{value}</span>
+        ) : (
+          <span className="text-gray-400">Not set</span>
+        )}
+      </dd>
+    </div>
+  );
+  const whatsapp = (phone: string | null) => {
+    if (!phone) return null;
+    const digits = phone.replace(/\D/g, "");
+    const intl = digits.startsWith("0") ? `234${digits.slice(1)}` : digits;
+    return intl ? `https://wa.me/${intl}` : null;
+  };
+  const wa = whatsapp(b.ownerPhone || b.businessPhone);
+  return (
+    <Card>
+      <CardTitle
+        action={
+          wa ? (
+            <a href={wa} target="_blank" rel="noreferrer" className="text-xs font-medium text-indigo-600">Open WhatsApp chat</a>
+          ) : undefined
+        }
+      >
+        Contact
+      </CardTitle>
+      <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {row("Owner", b.ownerName)}
+        {row("Owner email", b.ownerEmail, b.ownerEmail ? `mailto:${b.ownerEmail}` : undefined)}
+        {row("Owner phone", b.ownerPhone, b.ownerPhone ? `tel:${b.ownerPhone}` : undefined)}
+        {row("Business phone", b.businessPhone, b.businessPhone ? `tel:${b.businessPhone}` : undefined)}
+        {row("Business email", b.businessEmail, b.businessEmail ? `mailto:${b.businessEmail}` : undefined)}
+      </dl>
     </Card>
   );
 }

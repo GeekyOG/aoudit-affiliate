@@ -1,6 +1,6 @@
 import { cx } from "../../components/ui";
 import { date, intervalName, naira, planName } from "../../lib/format";
-import type { BusinessPlan } from "./types";
+import type { BusinessPlan, BusinessRow } from "./types";
 import type { Milestone } from "../../lib/types";
 
 // What plan a business is on, as a chip with words (never colour alone).
@@ -62,6 +62,28 @@ export function MilestoneBar({ m, compact }: { m: Milestone; compact?: boolean }
       {!compact && (
         <div className="mt-1 text-[11px] text-gray-500">
           {m.reached} milestone{m.reached === 1 ? "" : "s"} reached · {naira(m.toNext)} to the next
+        </div>
+      )}
+    </div>
+  );
+}
+
+// The owner's email and phone, then the business's own (from its Settings)
+// where they differ. Compact, for the Businesses table.
+export function ContactLines({ b }: { b: BusinessRow }) {
+  const email = b.ownerEmail;
+  const phone = b.ownerPhone;
+  const otherEmail = b.businessEmail && b.businessEmail !== email ? b.businessEmail : null;
+  const otherPhone = b.businessPhone && b.businessPhone !== phone ? b.businessPhone : null;
+  if (!email && !phone && !otherEmail && !otherPhone) return <span className="text-gray-400">—</span>;
+  const link = "text-gray-700 hover:text-indigo-600";
+  return (
+    <div className="space-y-0.5">
+      {email && <a href={`mailto:${email}`} className={cx(link, "block break-all")}>{email}</a>}
+      {phone && <a href={`tel:${phone}`} className={cx(link, "block whitespace-nowrap")}>{phone}</a>}
+      {(otherEmail || otherPhone) && (
+        <div className="text-gray-500">
+          Business: {[otherPhone, otherEmail].filter(Boolean).join(" · ")}
         </div>
       )}
     </div>
