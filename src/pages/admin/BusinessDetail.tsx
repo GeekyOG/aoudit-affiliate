@@ -49,6 +49,8 @@ export default function BusinessDetail() {
           />
         </div>
 
+        <FreeAccessCard b={b} onChanged={reload} />
+
         <AccessCard b={b} onChanged={reload} />
 
         <Card>
@@ -159,6 +161,77 @@ function AccessCard({ b, onChanged }: { b: BusinessRow; onChanged: () => void })
           <Button variant="danger" onClick={() => setConfirming(true)}>Suspend</Button>
         </div>
       )}
+      {err && <p className="mt-3 text-sm text-red-600">{err}</p>}
+    </Card>
+  );
+}
+
+// Full access (every feature, top-plan limits) until a date: the free trial
+// a business gets on signup, which the operator can extend, shorten or end.
+function FreeAccessCard({ b, onChanged }: { b: BusinessRow; onChanged: () => void }) {
+  const [days, setDays] = useState("30");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  if (b.status === "provisioning") return null;
+
+  const end = b.trialEndsAt ? new Date(b.trialEndsAt) : null;
+  const running = !!end && end > new Date();
+  const daysLeft = running ? Math.ceil((end!.getTime() - Date.now()) / 86400000) : 0;
+
+  const save = async (value: number) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await api("admin", `/platform-admin/businesses/${b.id}/trial`, { method: "PATCH", body: { days: value } });
+      onChanged();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    save(Number(days));
+  };
+
+  return (
+    <Card>
+      <CardTitle>Free access</CardTitle>
+      <p className="mb-3 text-sm text-gray-700">
+        {running ? (
+          <>
+            <span className="font-medium text-green-700">Full access until {date(b.trialEndsAt!)}</span> ({daysLeft} day
+            {daysLeft === 1 ? "" : "s"} left).
+          </>
+        ) : end ? (
+          <>Free access ended {date(b.trialEndsAt!)}.</>
+        ) : (
+          <>No free access.</>
+        )}{" "}
+        {b.state === "active" && <span className="text-gray-500">Its paid plan applies while that runs.</span>}
+      </p>
+      <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
+        <div className="w-40">
+          <Field
+            label="Days from today"
+            type="number"
+            min={1}
+            max={365}
+            step={1}
+            required
+            value={days}
+            onChange={(e) => setDays(e.target.value)}
+          />
+        </div>
+        <Button type="submit" loading={busy}>{running ? "Set new end date" : "Give free access"}</Button>
+        {running && (
+          <Button type="button" variant="danger" disabled={busy} onClick={() => save(0)}>End free access now</Button>
+        )}
+      </form>
+      <p className="mt-2 text-xs text-gray-500">Every feature at the top plan's limits. Takes effect within 30 seconds.</p>
       {err && <p className="mt-3 text-sm text-red-600">{err}</p>}
     </Card>
   );

@@ -4,6 +4,7 @@ import { date, naira, planName } from "../../lib/format";
 import { MilestoneBar, PlanChip } from "./bits";
 import { Card, CardTitle, Empty, ErrorNote, Kpi, Loading, PageHeader, Table } from "../../components/ui";
 import EarningsChart from "../../components/EarningsChart";
+import FreePeriodCard from "../../components/FreePeriodCard";
 import type { Overview as OverviewData } from "./types";
 
 export default function Overview() {
@@ -26,6 +27,7 @@ export default function Overview() {
           <Kpi label="Monthly recurring revenue" value={naira(data.platform.mrr)} hint="Live plans; yearly plans counted ÷ 12" />
           <Kpi label="Subscription revenue" value={naira(data.platform.revenue)} hint={`${data.platform.payments} successful payments, all time`} />
         </div>
+        <FreePeriodCard />
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <Card>
             <CardTitle action={<Link to="/admin/businesses" className="text-xs font-medium text-indigo-600">All businesses</Link>}>Businesses by plan</CardTitle>
