@@ -3,10 +3,13 @@ import { Link, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { api } from "../../lib/api";
 import { useApi } from "../../lib/useApi";
-import type { AffiliateStatus, Commission, Payout, Referral, Summary } from "../../lib/types";
+import type { AffiliateKind, AffiliateStatus, Commission, PartnerCustomer, PartnerSummary, Payout, Referral, Summary } from "../../lib/types";
 import { date, intervalName, naira, planName } from "../../lib/format";
 import { Badge, Button, Card, CardTitle, Empty, ErrorNote, Field, Kpi, Loading, PageHeader, Table } from "../../components/ui";
-import EarningsChart from "../../components/EarningsChart";
+import EarningsChart, { PARTNER_BARS } from "../../components/EarningsChart";
+import StatementView from "../../components/StatementView";
+import { CustomersTable } from "../partner/Customers";
+import { KindChip } from "./bits";
 import MilestoneProgress from "../../components/MilestoneProgress";
 import { commissionLabel } from "../affiliate/Earnings";
 
@@ -25,12 +28,21 @@ interface Detail extends Summary {
     account_name: string | null;
     createdAt: string;
     approvedAt: string | null;
+    kind: AffiliateKind;
+    partner_started_at: string | null;
+    partner_ended_at: string | null;
+    partner_end_reason: "normal" | "breach" | null;
+    tail_bought_out_at: string | null;
   };
   referralList: Referral[];
   commissions: Commission[];
   payouts: Payout[];
   minPayout: number;
+  // Growth partners only.
+  partner: (PartnerSummary & { customerList: PartnerCustomer[] }) | null;
 }
+
+const toDateInput = (v: string | null | undefined) => (v ? new Date(v).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10));
 
 const ACTIONS: Record<AffiliateStatus, { to: AffiliateStatus; label: string; variant: "primary" | "secondary" | "danger" }[]> = {
   pending: [
@@ -66,6 +78,7 @@ export default function AffiliateDetail() {
   if (loading && !data) return <Loading />;
   if (!data) return null;
   const a = data.affiliate;
+  const p = data.partner;
   const owed = data.earnings.outstanding;
   const payoutReady = owed > 0 && owed >= data.minPayout && !!(a.bank_name && a.account_number && a.account_name);
 
@@ -95,7 +108,7 @@ export default function AffiliateDetail() {
         title={`${a.first_name} ${a.last_name}`}
         subtitle={
           <span className="flex flex-wrap items-center gap-2">
-            <Badge status={a.status} /> {a.email}
+            <Badge status={a.status} /> <KindChip kind={a.kind} ended={a.partner_ended_at} /> {a.email}
             {a.phone_number && ` · ${a.phone_number}`} · <span className="font-mono">{a.referral_code}</span> · joined {date(a.createdAt)}
           </span>
         }
@@ -111,6 +124,7 @@ export default function AffiliateDetail() {
       />
       <div className="space-y-4">
         {actionError && <ErrorNote message={actionError} />}
+        <PartnershipCard a={a} p={p} busy={busy} run={run} />
         {a.promotion_note && (
           <Card>
             <CardTitle>How they plan to promote</CardTitle>
@@ -118,15 +132,31 @@ export default function AffiliateDetail() {
           </Card>
         )}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Kpi label="Total earned" value={naira(data.earnings.lifetime)} hint={`${naira(data.earnings.monthly)} monthly · ${naira(data.earnings.annual)} annual · ${naira(data.earnings.milestones)} bonuses`} />
+          <Kpi
+            label="Total earned"
+            value={naira(data.earnings.lifetime)}
+            hint={
+              p
+                ? `${naira(data.earnings.share)} at 30% · ${naira(data.earnings.tail)} at 10%${data.earnings.buyout ? ` · ${naira(data.earnings.buyout)} buyout` : ""}`
+                : `${naira(data.earnings.monthly)} monthly · ${naira(data.earnings.annual)} annual · ${naira(data.earnings.milestones)} bonuses`
+            }
+          />
           <Kpi label="Owed now" value={naira(owed)} hint={data.earnings.withheld ? `${naira(data.earnings.withheld)} held` : undefined} />
           <Kpi label="Paid out" value={naira(data.earnings.paid)} hint={`${data.payouts.length} payout${data.payouts.length === 1 ? "" : "s"}`} />
-          <Kpi label="Paying businesses" value={data.referrals.paying} hint={`${data.referrals.registered} referred · ${data.referrals.activeMonthly} monthly active`} />
+          {p ? (
+            <Kpi label="Paying customers" value={p.customers.active} hint={`${p.customers.atShareRate} at 30% · ${p.customers.atTailRate} at 10% · ${p.customers.registered} signed up`} />
+          ) : (
+            <Kpi label="Paying businesses" value={data.referrals.paying} hint={`${data.referrals.registered} referred · ${data.referrals.activeMonthly} monthly active`} />
+          )}
         </div>
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
-          <div className="lg:col-span-3"><EarningsChart series={data.series} /></div>
-          <div className="lg:col-span-2"><MilestoneProgress milestone={data.milestone} /></div>
-        </div>
+        {p ? (
+          <EarningsChart series={p.series} bars={PARTNER_BARS} title="Revenue share by month" />
+        ) : (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+            <div className="lg:col-span-3"><EarningsChart series={data.series} /></div>
+            <div className="lg:col-span-2"><MilestoneProgress milestone={data.milestone} /></div>
+          </div>
+        )}
 
         <Card>
           <CardTitle>Payout</CardTitle>
@@ -142,7 +172,12 @@ export default function AffiliateDetail() {
             <div>
               <div className="text-gray-500">Balance</div>
               <div className="font-semibold tabular-nums">{naira(owed)}</div>
-              {data.minPayout > 0 && <div className="text-xs text-gray-500">Minimum payout {naira(data.minPayout)}</div>}
+              {data.minPayout > 0 && (
+                <div className="text-xs text-gray-500">
+                  Minimum payout {naira(data.minPayout)}
+                  {p && owed > 0 && owed < data.minPayout && " · rolls over to next month"}
+                </div>
+              )}
             </div>
           </div>
           {confirmPayout ? (
@@ -160,6 +195,12 @@ export default function AffiliateDetail() {
           )}
         </Card>
 
+        {p ? (
+          <Card>
+            <CardTitle>Customers</CardTitle>
+            {p.customerList.length === 0 ? <Empty>No customers yet.</Empty> : <CustomersTable customers={p.customerList} />}
+          </Card>
+        ) : (
         <Card>
           <CardTitle>Referred businesses</CardTitle>
           {data.referralList.length === 0 ? (
@@ -180,6 +221,14 @@ export default function AffiliateDetail() {
             </Table>
           )}
         </Card>
+        )}
+
+        {p && (
+          <Card>
+            <CardTitle>Monthly statements</CardTitle>
+            <StatementView role="admin" base={`/platform-admin/affiliates/${a.id}/statements`} />
+          </Card>
+        )}
 
         <Card>
           <CardTitle>Commission ledger</CardTitle>
@@ -231,5 +280,124 @@ export default function AffiliateDetail() {
         </Card>
       </div>
     </>
+  );
+}
+
+type Run = (key: string, fn: () => Promise<unknown>) => Promise<void>;
+
+// Make someone a growth partner, set the Start Date, end the partnership,
+// buy out the 10%.
+function PartnershipCard({ a, p, busy, run }: { a: Detail["affiliate"]; p: Detail["partner"]; busy: string | null; run: Run }) {
+  const [start, setStart] = useState(toDateInput(a.partner_started_at ?? a.approvedAt));
+  const [ending, setEnding] = useState<"normal" | "breach" | null>(null);
+  const [buying, setBuying] = useState(false);
+  const base = `/platform-admin/affiliates/${a.id}`;
+  const setPartner = (body: object) => run("partner", () => api("admin", `${base}/partner`, { method: "PATCH", body }));
+
+  if (a.kind !== "partner" || !p) {
+    return (
+      <Card>
+        <CardTitle>Growth partnership</CardTitle>
+        <p className="text-sm text-gray-600">
+          Growth partners earn 30% of net revenue for 36 months per customer, then 10% for as long as the customer pays, from month 6 of the
+          partnership. No milestones. Payments recorded from now on follow these terms.
+        </p>
+        <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
+          <Field label="Start Date" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+          <Button loading={busy === "partner"} onClick={() => setPartner({ kind: "partner", partner_started_at: start })}>Make growth partner</Button>
+        </div>
+      </Card>
+    );
+  }
+
+  const t = p.terms;
+  const ended = !!a.partner_ended_at;
+  return (
+    <Card>
+      <CardTitle>Growth partnership</CardTitle>
+      <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-4">
+        <div>
+          <dt className="text-gray-500">Start Date</dt>
+          <dd className="font-medium">{date(t.startedAt)}{!t.startDateSet && <span className="text-xs text-amber-700"> (approval date; set one)</span>}</dd>
+        </div>
+        <div>
+          <dt className="text-gray-500">Revenue share from</dt>
+          <dd className="font-medium">{date(t.shareStartsAt)}</dd>
+        </div>
+        <div>
+          <dt className="text-gray-500">The 10%</dt>
+          <dd className="font-medium">{t.tailBoughtOutAt ? `Bought out ${date(t.tailBoughtOutAt)}` : "Running"}</dd>
+        </div>
+        <div>
+          <dt className="text-gray-500">Partnership</dt>
+          <dd className="font-medium">
+            {ended ? `Ended ${date(a.partner_ended_at)} (${a.partner_end_reason === "breach" ? "serious breach" : "normal"})` : "Active"}
+          </dd>
+        </div>
+      </dl>
+
+      {!ended && (
+        <div className="mt-4 flex flex-col gap-3 border-t border-gray-50 pt-4 sm:flex-row sm:items-end">
+          <Field label="Change Start Date" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+          <Button variant="secondary" loading={busy === "partner"} onClick={() => setPartner({ partner_started_at: start })}>Save date</Button>
+          <Button variant="secondary" onClick={() => setEnding("normal")}>End partnership</Button>
+          <Button variant="danger" onClick={() => setEnding("breach")}>End for serious breach</Button>
+        </div>
+      )}
+      {ending && (
+        <div className="mt-3 rounded-xl bg-gray-50 p-4 text-sm">
+          <p className="text-gray-700">
+            {ending === "normal"
+              ? "They'll keep earning on customers already brought in (30% to 36 months, then 10%). New sign-ups through their link won't be credited to them."
+              : "Nothing more will be paid, and everything owed but not yet paid out is cancelled. This can't be undone here."}
+          </p>
+          <div className="mt-3 flex gap-2">
+            <Button variant="secondary" onClick={() => setEnding(null)}>Cancel</Button>
+            <Button
+              variant={ending === "breach" ? "danger" : "primary"}
+              loading={busy === "end"}
+              onClick={() => run("end", () => api("admin", `${base}/partner/end`, { method: "POST", body: { reason: ending } })).then(() => setEnding(null))}
+            >
+              Confirm end
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {!t.tailBoughtOutAt && a.partner_end_reason !== "breach" && p.buyout && (
+        <div className="mt-4 border-t border-gray-50 pt-4 text-sm">
+          <div className="font-medium text-gray-900">Buyout of the 10%</div>
+          <p className="mt-1 text-gray-600">
+            {t.buyoutMonths} × {naira(p.buyout.monthlyAverage)} average a month ({date(p.buyout.from)} to {date(p.buyout.to)}) ={" "}
+            <span className="font-semibold text-gray-900">{naira(p.buyout.amount)}</span>. It's added to what they're owed, and no 10% is earned after it.
+          </p>
+          {buying ? (
+            <div className="mt-3 flex gap-2">
+              <Button variant="secondary" onClick={() => setBuying(false)}>Cancel</Button>
+              <Button
+                loading={busy === "buyout"}
+                onClick={() => run("buyout", () => api("admin", `${base}/buyout`, { method: "POST" })).then(() => setBuying(false))}
+              >
+                Confirm buyout of {naira(p.buyout.amount)}
+              </Button>
+            </div>
+          ) : (
+            <Button className="mt-3" variant="secondary" disabled={p.buyout.amount <= 0} onClick={() => setBuying(true)}>
+              {p.buyout.amount > 0 ? "Buy out the 10%" : "Nothing to buy out yet"}
+            </Button>
+          )}
+        </div>
+      )}
+
+      {!ended && (
+        <button
+          type="button"
+          className="mt-4 text-xs text-gray-500 underline hover:text-gray-900"
+          onClick={() => setPartner({ kind: "affiliate" })}
+        >
+          Switch back to affiliate terms
+        </button>
+      )}
+    </Card>
   );
 }

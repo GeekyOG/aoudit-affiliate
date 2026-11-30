@@ -1,42 +1,63 @@
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import type { SeriesPoint } from "../lib/types";
+import type { PartnerSeriesPoint, SeriesPoint } from "../lib/types";
 import { compactNaira, monthLabel, naira } from "../lib/format";
 import { Card, CardTitle, cx } from "./ui";
 
 // Commission earned per month, split into the programme's three earning
-// types. Stacked bars on one axis; legend + table view so identity is
+// types (or a growth partner's 30%, 10% and buyout — PARTNER_BARS). Stacked bars on one axis; legend + table view so identity is
 // never color alone.
 // Validated categorical slots 1–3, in order.
-const SERIES = [
-  { key: "monthly", label: "Monthly commission", color: "#2a78d6" },
-  { key: "annual", label: "Annual commission", color: "#1baf7a" },
-  { key: "milestone", label: "Milestone bonus", color: "#eb6834" },
-] as const;
+type Point = { month: string; [key: string]: number | string };
+type Bars = readonly { key: string; label: string; short: string; color: string }[];
 
-function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: { payload: SeriesPoint }[]; label?: string }) {
+export const AFFILIATE_BARS: Bars = [
+  { key: "monthly", label: "Monthly commission", short: "Monthly", color: "#2a78d6" },
+  { key: "annual", label: "Annual commission", short: "Annual", color: "#1baf7a" },
+  { key: "milestone", label: "Milestone bonus", short: "Milestone", color: "#eb6834" },
+];
+
+// A growth partner's 30%, 10% and buyout.
+export const PARTNER_BARS: Bars = [
+  { key: "share", label: "30% revenue share", short: "30%", color: "#2a78d6" },
+  { key: "tail", label: "10% after 36 months", short: "10%", color: "#1baf7a" },
+  { key: "buyout", label: "Buyout of the 10%", short: "Buyout", color: "#eb6834" },
+];
+
+const val = (p: Point, key: string) => Number(p[key]) || 0;
+
+function ChartTooltip({ active, payload, label, bars }: { active?: boolean; payload?: { payload: Point }[]; label?: string; bars: Bars }) {
   if (!active || !payload?.length) return null;
   const p = payload[0].payload;
   return (
     <div className="rounded-xl border border-gray-100 bg-white px-3 py-2 text-xs shadow-lg">
       <div className="mb-1 font-semibold text-gray-900">{label && monthLabel(label)}</div>
-      {SERIES.map((s) => (
+      {bars.map((s) => (
         <div key={s.key} className="flex items-center justify-between gap-4 text-gray-600">
           <span className="flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-sm" style={{ background: s.color }} />
             {s.label}
           </span>
-          <span className="font-medium tabular-nums text-gray-900">{naira(p[s.key])}</span>
+          <span className="font-medium tabular-nums text-gray-900">{naira(val(p, s.key))}</span>
         </div>
       ))}
     </div>
   );
 }
 
-export default function EarningsChart({ series, title = "Earnings by month" }: { series: SeriesPoint[]; title?: string }) {
+export default function EarningsChart({
+  series,
+  title = "Earnings by month",
+  bars = AFFILIATE_BARS,
+}: {
+  series: SeriesPoint[] | PartnerSeriesPoint[];
+  title?: string;
+  bars?: Bars;
+}) {
   const [view, setView] = useState<"chart" | "table">("chart");
-  const total = (p: SeriesPoint) => p.monthly + p.annual + p.milestone;
-  const empty = series.every((p) => total(p) === 0);
+  const points = series as unknown as Point[];
+  const total = (p: Point) => bars.reduce((acc, b) => acc + val(p, b.key), 0);
+  const empty = points.every((p) => total(p) === 0);
   return (
     <Card>
       <CardTitle
@@ -59,7 +80,7 @@ export default function EarningsChart({ series, title = "Earnings by month" }: {
         {title}
       </CardTitle>
       <div className="mb-2 flex flex-wrap gap-4 text-xs text-gray-600">
-        {SERIES.map((s) => (
+        {bars.map((s) => (
           <span key={s.key} className="flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm" style={{ background: s.color }} />
             {s.label}
@@ -74,13 +95,13 @@ export default function EarningsChart({ series, title = "Earnings by month" }: {
             </div>
           )}
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={series} margin={{ top: 8, right: 0, left: 0, bottom: 0 }} barCategoryGap="30%">
+            <BarChart data={points} margin={{ top: 8, right: 0, left: 0, bottom: 0 }} barCategoryGap="30%">
               <CartesianGrid vertical={false} stroke="#f0efec" />
               <XAxis dataKey="month" tickFormatter={monthLabel} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "#52514e" }} />
               <YAxis domain={[0, (max: number) => Math.max(max, 10000)]} tickFormatter={compactNaira} tickLine={false} axisLine={false} width={52} tick={{ fontSize: 12, fill: "#52514e" }} />
-              <Tooltip content={<ChartTooltip />} cursor={{ fill: "rgba(0,0,0,0.04)" }} />
+              <Tooltip content={<ChartTooltip bars={bars} />} cursor={{ fill: "rgba(0,0,0,0.04)" }} />
               {/* 2px surface gap between stacked segments */}
-              {SERIES.map((s, i) => (
+              {bars.map((s, i) => (
                 <Bar
                   key={s.key}
                   dataKey={s.key}
@@ -88,7 +109,7 @@ export default function EarningsChart({ series, title = "Earnings by month" }: {
                   fill={s.color}
                   stroke="#fff"
                   strokeWidth={2}
-                  radius={i === SERIES.length - 1 ? [4, 4, 0, 0] : undefined}
+                  radius={i === bars.length - 1 ? [4, 4, 0, 0] : undefined}
                 />
               ))}
             </BarChart>
@@ -100,19 +121,19 @@ export default function EarningsChart({ series, title = "Earnings by month" }: {
             <thead>
               <tr className="text-left text-xs text-gray-500">
                 <th className="py-1.5 font-medium">Month</th>
-                <th className="py-1.5 text-right font-medium">Monthly</th>
-                <th className="py-1.5 text-right font-medium">Annual</th>
-                <th className="py-1.5 text-right font-medium">Milestone</th>
+                {bars.map((b) => (
+                  <th key={b.key} className="py-1.5 text-right font-medium">{b.short}</th>
+                ))}
                 <th className="py-1.5 text-right font-medium">Total</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50 tabular-nums">
-              {[...series].reverse().map((p) => (
+              {[...points].reverse().map((p) => (
                 <tr key={p.month}>
                   <td className="py-1.5 text-gray-700">{monthLabel(p.month)} {p.month.slice(0, 4)}</td>
-                  <td className="py-1.5 text-right">{naira(p.monthly)}</td>
-                  <td className="py-1.5 text-right">{naira(p.annual)}</td>
-                  <td className="py-1.5 text-right">{naira(p.milestone)}</td>
+                  {bars.map((b) => (
+                    <td key={b.key} className="py-1.5 text-right">{naira(val(p, b.key))}</td>
+                  ))}
                   <td className="py-1.5 text-right font-semibold">{naira(total(p))}</td>
                 </tr>
               ))}

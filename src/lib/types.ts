@@ -15,7 +15,15 @@ export interface Affiliate {
   account_name: string | null;
   approvedAt: string | null;
   createdAt: string;
+  // "partner" = growth partner on its own terms; everyone else "affiliate".
+  kind: AffiliateKind;
+  partner_started_at: string | null;
+  partner_ended_at: string | null;
+  partner_end_reason: "normal" | "breach" | null;
+  tail_bought_out_at: string | null;
 }
+
+export type AffiliateKind = "affiliate" | "partner";
 
 export interface Earnings {
   outstanding: number;
@@ -26,6 +34,10 @@ export interface Earnings {
   monthly: number;
   annual: number;
   milestones: number;
+  // Growth partners: the 30%, the 10% and any buyout.
+  share: number;
+  tail: number;
+  buyout: number;
 }
 
 export interface Milestone {
@@ -71,7 +83,9 @@ export interface Summary {
 
 export interface Commission {
   id: number;
-  type: "monthly" | "annual" | "milestone" | "adjustment";
+  type: "monthly" | "annual" | "milestone" | "adjustment" | "partner_share" | "partner_tail" | "buyout";
+  rate?: string | number | null;
+  net_amount?: string | number | null;
   amount: string | number;
   status: CommissionStatus;
   milestone_number: number | null;
@@ -90,4 +104,88 @@ export interface Payout {
   account_number: string | null;
   account_name?: string | null;
   paidAt: string;
+}
+
+// ---- Growth partners -------------------------------------------------------
+
+export interface PartnerTerms {
+  startedAt: string | null;
+  startDateSet: boolean;
+  shareStartsAt: string;
+  shareRate: number;
+  shareMonths: number;
+  tailRate: number;
+  minPayout: number;
+  buyoutMonths: number;
+  tailBoughtOutAt: string | null;
+  endedAt: string | null;
+  endReason: "normal" | "breach" | null;
+}
+
+export interface PartnerCustomer {
+  id: number;
+  business: string;
+  signedUpAt: string;
+  plan: string | null;
+  interval: "monthly" | "annual" | null;
+  status: "registered" | "active" | "lapsed";
+  paymentsCount: number;
+  paidTotal: number;
+  netTotal: number;
+  firstPaidAt: string | null;
+  shareEndsAt: string | null;
+  // The rate this business's next payment earns (0.3, 0.1 or 0).
+  rateNow: number;
+  earnedShare: number;
+  earnedTail: number;
+  earned: number;
+}
+
+export interface PartnerSeriesPoint {
+  month: string;
+  share: number;
+  tail: number;
+  buyout: number;
+}
+
+export interface BuyoutQuote {
+  from: string;
+  to: string;
+  monthlyAverage: number;
+  months: number;
+  amount: number;
+}
+
+export interface PartnerSummary {
+  terms: PartnerTerms;
+  earnings: Earnings;
+  thisMonth: number;
+  customers: { registered: number; paying: number; active: number; atShareRate: number; atTailRate: number };
+  series: PartnerSeriesPoint[];
+  buyout: BuyoutQuote | null;
+}
+
+export type StatementPhase = "share" | "tail" | "before_start" | "bought_out" | "ended" | "refunded" | "none";
+
+export interface Statement {
+  month: string;
+  partner: { name: string; referral_code: string };
+  terms: PartnerTerms;
+  lines: {
+    paymentId: number;
+    paidAt: string;
+    business: string;
+    plan: string;
+    interval: "monthly" | "annual";
+    amount: number;
+    status: "paid" | "refunded";
+    net: number;
+    rate: number;
+    share: number;
+    commissionStatus: CommissionStatus | null;
+    phase: StatementPhase;
+  }[];
+  other: { id: number; type: "buyout" | "adjustment"; amount: number; status: CommissionStatus; note: string | null; createdAt: string }[];
+  payouts: { id: number; amount: number; reference: string | null; paidAt: string }[];
+  totals: { collected: number; net: number; share: number; other: number; paidOut: number };
 }

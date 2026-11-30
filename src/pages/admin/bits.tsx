@@ -89,3 +89,13 @@ export function ContactLines({ b }: { b: BusinessRow }) {
     </div>
   );
 }
+
+// "Growth partner" / "Affiliate", with the partnership's state.
+export function KindChip({ kind, ended }: { kind: "affiliate" | "partner"; ended?: string | null }) {
+  if (kind !== "partner") return <span className="text-xs text-gray-500">Affiliate</span>;
+  return (
+    <span className="inline-flex whitespace-nowrap rounded-full bg-fuchsia-50 px-2 py-0.5 text-xs font-medium text-fuchsia-700 ring-1 ring-inset ring-fuchsia-200">
+      Growth partner{ended ? " · ended" : ""}
+    </span>
+  );
+}

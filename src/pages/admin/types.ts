@@ -1,4 +1,4 @@
-import type { AffiliateStatus, Earnings, Milestone, SeriesPoint } from "../../lib/types";
+import type { AffiliateKind, AffiliateStatus, Earnings, Milestone, SeriesPoint } from "../../lib/types";
 
 export interface AffiliateRow {
   id: number;
@@ -7,6 +7,10 @@ export interface AffiliateRow {
   phone_number: string | null;
   referral_code: string;
   status: AffiliateStatus;
+  kind: AffiliateKind;
+  partner_started_at: string | null;
+  partner_ended_at: string | null;
+  partner_end_reason: "normal" | "breach" | null;
   createdAt: string;
   approvedAt: string | null;
   promotion_note: string | null;
@@ -66,7 +70,7 @@ export interface BusinessPayment {
 
 export interface Overview {
   affiliates: Record<AffiliateStatus, number>;
-  businesses: { total: number; referred: number; paying: number };
+  businesses: { total: number; referred: number; paying: number; referredAll: number };
   referredRevenue: number;
   platform: {
     onPlan: number;
@@ -82,4 +86,17 @@ export interface Overview {
   series: SeriesPoint[];
   topAffiliates: AffiliateRow[];
   pendingApplications: AffiliateRow[];
+  // Growth partners, reported apart from affiliates.
+  partners: {
+    count: number;
+    active: number;
+    outstanding: number;
+    withheld: number;
+    paid: number;
+    lifetime: number;
+    payingBusinesses: number;
+    revenue: number;
+    registered: number;
+    list: AffiliateRow[];
+  };
 }

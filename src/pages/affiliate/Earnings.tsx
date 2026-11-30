@@ -10,7 +10,12 @@ export const commissionLabel = (c: Commission) =>
     adjustment: "Clawback (refund)",
     annual: "Annual commission (20%)",
     monthly: "Monthly commission (25%)",
+    partner_share: "Revenue share (30%)",
+    partner_tail: "Revenue share (10%)",
+    buyout: "Buyout of the 10%",
   })[c.type];
+
+const fromPayment = (c: Commission) => c.type === "monthly" || c.type === "annual" || c.type === "partner_share" || c.type === "partner_tail";
 
 export default function Earnings() {
   const [page, setPage] = useState(1);
@@ -44,8 +49,8 @@ export default function Earnings() {
                     </td>
                     <td className="py-2.5 pr-4 text-gray-600">{c.Tenant?.name ?? "—"}</td>
                     <td className="py-2.5 pr-4 text-gray-600">
-                      {c.SubscriptionPayment && (c.type === "monthly" || c.type === "annual")
-                        ? `${naira(c.SubscriptionPayment.amount)} · ${planName(c.SubscriptionPayment.plan)} ${intervalName(c.SubscriptionPayment.interval)}`
+                      {c.SubscriptionPayment && fromPayment(c)
+                        ? `${naira(c.SubscriptionPayment.amount)} · ${planName(c.SubscriptionPayment.plan)} ${intervalName(c.SubscriptionPayment.interval)}${c.net_amount != null ? ` · net ${naira(c.net_amount)}` : ""}`
                         : "—"}
                     </td>
                     <td className="py-2.5 pr-4 font-semibold tabular-nums">{naira(c.amount)}</td>

@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useState } from "react";
 import { createBrowserRouter, Navigate, RouterProvider } from "react-router-dom";
-import { BarChart3, Building2, CreditCard, LayoutDashboard, MessageCircle, Settings as SettingsIcon, Users, Wallet } from "lucide-react";
+import { BarChart3, Building2, CreditCard, FileText, LayoutDashboard, MessageCircle, Settings as SettingsIcon, Users, Wallet } from "lucide-react";
 import { api } from "./lib/api";
 import AffiliateSupportChat from "./components/AffiliateSupportChat";
 import Chats from "./pages/admin/Chats";
@@ -20,21 +20,38 @@ import AffiliateDetail from "./pages/admin/AffiliateDetail";
 import Payments from "./pages/admin/Payments";
 import Businesses from "./pages/admin/Businesses";
 import BusinessDetail from "./pages/admin/BusinessDetail";
+import PartnerDashboard from "./pages/partner/Dashboard";
+import PartnerCustomers from "./pages/partner/Customers";
+import Statements from "./pages/partner/Statements";
+
+// Growth partners share the portal with affiliates but earn on their own
+// terms, so a few pages differ by kind.
+function ByKind({ affiliate, partner }: { affiliate: ReactNode; partner: ReactNode }) {
+  const { affiliate: me } = useAuth();
+  return <>{me?.kind === "partner" ? partner : affiliate}</>;
+}
+
+function PartnerOnly({ children }: { children: ReactNode }) {
+  const { affiliate } = useAuth();
+  return affiliate?.kind === "partner" ? <>{children}</> : <Navigate to="/" replace />;
+}
 
 function AffiliateArea() {
   const { affiliate, ready, signOut } = useAuth();
   if (!ready) return <Loading />;
   if (!affiliate) return <Navigate to="/login" replace />;
+  const partner = affiliate.kind === "partner";
   return (
     <>
     <Shell
-      badge="Affiliate partner"
+      badge={partner ? "Growth partner" : "Affiliate partner"}
       who={`${affiliate.first_name} ${affiliate.last_name}`}
       onSignOut={() => signOut("affiliate")}
       nav={[
         { to: "/", label: "Dashboard", icon: <LayoutDashboard size={15} />, end: true },
-        { to: "/referrals", label: "Referrals", icon: <Users size={15} /> },
+        { to: "/referrals", label: partner ? "Customers" : "Referrals", icon: <Users size={15} /> },
         { to: "/earnings", label: "Earnings", icon: <Wallet size={15} /> },
+        ...(partner ? [{ to: "/statements", label: "Statements", icon: <FileText size={15} /> }] : []),
         { to: "/settings", label: "Settings", icon: <SettingsIcon size={15} /> },
       ]}
     />
@@ -88,7 +105,7 @@ function AdminArea() {
       nav={[
         { to: "/admin", label: "Overview", icon: <BarChart3 size={15} />, end: true },
         { to: "/admin/businesses", label: "Businesses", icon: <Building2 size={15} /> },
-        { to: "/admin/affiliates", label: "Affiliates", icon: <Users size={15} /> },
+        { to: "/admin/affiliates", label: "Affiliates & partners", icon: <Users size={15} /> },
         { to: "/admin/payments", label: "Payments", icon: <CreditCard size={15} /> },
         { to: "/admin/chats", label: "Support chat", icon: <MessageCircle size={15} />, badge: unreadChats },
       ]}
@@ -113,8 +130,9 @@ const router = createBrowserRouter([
     path: "/",
     element: <AffiliateArea />,
     children: [
-      { index: true, element: <Dashboard /> },
-      { path: "referrals", element: <Referrals /> },
+      { index: true, element: <ByKind affiliate={<Dashboard />} partner={<PartnerDashboard />} /> },
+      { path: "referrals", element: <ByKind affiliate={<Referrals />} partner={<PartnerCustomers />} /> },
+      { path: "statements", element: <PartnerOnly><Statements /></PartnerOnly> },
       { path: "earnings", element: <Earnings /> },
       { path: "settings", element: <Settings /> },
     ],
