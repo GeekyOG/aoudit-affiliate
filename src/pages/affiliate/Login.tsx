@@ -40,6 +40,9 @@ export default function Login() {
         {error && <ErrorNote message={error} />}
         <Field label="Email" name="email" type="email" autoComplete="email" required />
         <Field label="Password" name="password" type="password" autoComplete="current-password" required />
+        <div className="-mt-2 text-right text-sm">
+          <Link to="/forgot-password" className="font-medium text-indigo-600">Forgot password?</Link>
+        </div>
         <Button type="submit" loading={loading} className="w-full">Sign in</Button>
       </form>
     </AuthCard>

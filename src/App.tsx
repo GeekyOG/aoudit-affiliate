@@ -20,6 +20,7 @@ import AffiliateDetail from "./pages/admin/AffiliateDetail";
 import Payments from "./pages/admin/Payments";
 import Businesses from "./pages/admin/Businesses";
 import BusinessDetail from "./pages/admin/BusinessDetail";
+import { ForgotPassword, ResetPassword } from "./pages/PasswordReset";
 import PartnerDashboard from "./pages/partner/Dashboard";
 import PartnerCustomers from "./pages/partner/Customers";
 import Statements from "./pages/partner/Statements";
@@ -126,6 +127,12 @@ const router = createBrowserRouter([
   { path: "/login", element: <Guest role="affiliate"><Login /></Guest> },
   { path: "/signup", element: <Guest role="affiliate"><Signup /></Guest> },
   { path: "/admin/login", element: <Guest role="admin"><AdminLogin /></Guest> },
+  // Reset pages stay open to signed-in people too: the link may be opened
+  // in a browser that's still signed in.
+  { path: "/forgot-password", element: <ForgotPassword who="affiliate" /> },
+  { path: "/reset-password", element: <ResetPassword who="affiliate" /> },
+  { path: "/admin/forgot-password", element: <ForgotPassword who="admin" /> },
+  { path: "/admin/reset-password", element: <ResetPassword who="admin" /> },
   {
     path: "/",
     element: <AffiliateArea />,
