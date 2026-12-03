@@ -5,11 +5,11 @@ import { api } from "../lib/api";
 import AuthCard from "../components/AuthCard";
 import { Button, ErrorNote, Field } from "../components/ui";
 
-// Forgot / reset password for affiliates, growth partners and platform
-// admins (POST /affiliates/forgot-password and /affiliates/reset-password).
+// Forgot / reset password for affiliates, growth partners, Programme
+// Managers and platform admins (POST /affiliates/forgot-password and /affiliates/reset-password).
 
-type Who = "affiliate" | "admin";
-const loginPath = (who: Who) => (who === "admin" ? "/admin/login" : "/login");
+type Who = "affiliate" | "admin" | "manager";
+const loginPath = (who: Who) => (who === "admin" ? "/admin/login" : who === "manager" ? "/manager/login" : "/login");
 
 export function ForgotPassword({ who }: { who: Who }) {
   const [sent, setSent] = useState<string | null>(null);
@@ -83,7 +83,7 @@ export function ResetPassword({ who }: { who: Who }) {
     }
   };
 
-  const forgot = who === "admin" ? "/admin/forgot-password" : "/forgot-password";
+  const forgot = who === "affiliate" ? "/forgot-password" : `/${who}/forgot-password`;
   return (
     <AuthCard title="Choose a new password" subtitle="Use at least 8 characters.">
       {done ? (

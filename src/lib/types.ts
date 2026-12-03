@@ -189,3 +189,107 @@ export interface Statement {
   payouts: { id: number; amount: number; reference: string | null; paidAt: string }[];
   totals: { collected: number; net: number; share: number; other: number; paidOut: number };
 }
+
+// ---- Programme Managers ------------------------------------------------------
+
+export interface Manager {
+  id: number;
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone_number: string | null;
+  code: string;
+  recruit_link: string;
+  status: "active" | "suspended" | "ended";
+  started_at: string;
+  ended_at: string | null;
+  end_reason: "normal" | "fraud" | null;
+  advance_active: boolean;
+  bank_name: string | null;
+  account_number: string | null;
+  account_name: string | null;
+}
+
+export interface ManagerTerms {
+  overrideRate: number;
+  secondYearRate: number;
+  advanceFloor: number;
+  advanceMonths: number;
+  activationBonus: number;
+  activationThreshold: number;
+  activationWithinDays: number;
+  qualityPerCriterion: number;
+  qualityCriteria: { key: string; label: string }[];
+  revenueMilestones: { level: number; bonus: number }[];
+  affiliateMilestones: { level: number; bonus: number }[];
+  minPayout: number;
+}
+
+export interface ManagedAffiliate {
+  id: number;
+  name: string;
+  email: string;
+  phone_number: string | null;
+  referral_code: string;
+  status: AffiliateStatus;
+  recruited: boolean;
+  joinedAt: string;
+  approvedAt: string | null;
+  referred: number;
+  paying: number;
+  revenueThisMonth: number;
+  revenueTotal: number;
+  youEarned: number;
+  activeThisQuarter: boolean;
+  activation: null | { state: "earned" | "due" | "missed" | "in_progress" | "not_approved"; progress?: number; until?: string };
+}
+
+export interface MilestoneStep {
+  level: number;
+  bonus: number;
+  earned: boolean;
+  reached: boolean;
+}
+
+export interface ManagerSeriesPoint {
+  month: string;
+  override: number;
+  second_year: number;
+  bonuses: number;
+  advance: number;
+}
+
+export interface ManagerSummary {
+  manager: Manager;
+  terms: ManagerTerms;
+  earnings: { outstanding: number; paid: number; lifetime: number; byType: Record<string, number> };
+  thisMonth: { month: string; managedRevenue: number; lastMonthRevenue: number; earned: number; monthNo: number; advanceApplies: boolean };
+  advanceBalance: number;
+  activeAffiliates: { quarter: string; count: number };
+  milestones: { revenue: MilestoneStep[]; affiliates: MilestoneStep[] };
+  affiliates: { total: number; approved: number; recruited: number; list: ManagedAffiliate[] };
+  pendingApplications: number;
+  lastClosedMonth: string | null;
+  series: ManagerSeriesPoint[];
+}
+
+export type ManagerEarningType = "override" | "second_year" | "activation" | "quality" | "milestone" | "advance" | "advance_recovery" | "adjustment";
+
+export interface ManagerStatement {
+  month: string;
+  closed: boolean;
+  managedRevenue: number;
+  totals: { override: number; second_year: number; bonuses: number; advance: number; adjustments: number; total: number; paidOut: number };
+  lines: {
+    id: number;
+    type: ManagerEarningType;
+    status: "earned" | "paid" | "reversed";
+    amount: number;
+    note: string | null;
+    affiliate: string | null;
+    business: string | null;
+    payment: { amount: number; plan: string; interval: string; paidAt: string } | null;
+    createdAt: string;
+  }[];
+  payouts: { id: number; amount: number; reference: string | null; paidAt: string }[];
+}

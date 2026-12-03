@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import type { PartnerSeriesPoint, SeriesPoint } from "../lib/types";
+import type { ManagerSeriesPoint, PartnerSeriesPoint, SeriesPoint } from "../lib/types";
 import { compactNaira, monthLabel, naira } from "../lib/format";
 import { Card, CardTitle, cx } from "./ui";
 
@@ -15,6 +15,14 @@ export const AFFILIATE_BARS: Bars = [
   { key: "monthly", label: "Monthly commission", short: "Monthly", color: "#2a78d6" },
   { key: "annual", label: "Annual commission", short: "Annual", color: "#1baf7a" },
   { key: "milestone", label: "Milestone bonus", short: "Milestone", color: "#eb6834" },
+];
+
+// A Programme Manager's override, second-year override, bonuses and advance.
+export const MANAGER_BARS: Bars = [
+  { key: "override", label: "10% override", short: "10%", color: "#2a78d6" },
+  { key: "second_year", label: "5% second year", short: "5%", color: "#1baf7a" },
+  { key: "bonuses", label: "Bonuses and milestones", short: "Bonuses", color: "#eb6834" },
+  { key: "advance", label: "Advance (net of repayments)", short: "Advance", color: "#9a8fbf" },
 ];
 
 // A growth partner's 30%, 10% and buyout.
@@ -50,7 +58,7 @@ export default function EarningsChart({
   title = "Earnings by month",
   bars = AFFILIATE_BARS,
 }: {
-  series: SeriesPoint[] | PartnerSeriesPoint[];
+  series: SeriesPoint[] | PartnerSeriesPoint[] | ManagerSeriesPoint[];
   title?: string;
   bars?: Bars;
 }) {

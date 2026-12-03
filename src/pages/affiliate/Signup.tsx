@@ -1,5 +1,5 @@
 import { FormEvent, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import AuthCard from "../../components/AuthCard";
@@ -10,6 +10,10 @@ export default function Signup() {
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  // A Programme Manager's recruitment link (?mgr=CODE) makes them this
+  // affiliate's manager.
+  const [params] = useSearchParams();
+  const managerCode = params.get("mgr")?.trim().toUpperCase() || null;
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -30,6 +34,7 @@ export default function Signup() {
           phone_number: f.get("phone_number"),
           password: f.get("password"),
           promotion_note: f.get("promotion_note"),
+          ...(managerCode ? { manager_code: managerCode } : {}),
         },
       });
       await signIn("affiliate", res.token);

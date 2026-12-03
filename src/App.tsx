@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useState } from "react";
 import { createBrowserRouter, Navigate, RouterProvider } from "react-router-dom";
-import { BarChart3, Building2, CreditCard, FileText, LayoutDashboard, MessageCircle, Settings as SettingsIcon, Users, Wallet } from "lucide-react";
+import { BarChart3, Briefcase, Building2, CreditCard, FileText, Inbox, LayoutDashboard, MessageCircle, Settings as SettingsIcon, Users, Wallet } from "lucide-react";
 import { api } from "./lib/api";
 import AffiliateSupportChat from "./components/AffiliateSupportChat";
 import Chats from "./pages/admin/Chats";
@@ -24,6 +24,14 @@ import { ForgotPassword, ResetPassword } from "./pages/PasswordReset";
 import PartnerDashboard from "./pages/partner/Dashboard";
 import PartnerCustomers from "./pages/partner/Customers";
 import Statements from "./pages/partner/Statements";
+import ManagerLogin from "./pages/manager/Login";
+import ManagerDashboard from "./pages/manager/Dashboard";
+import ManagerAffiliates from "./pages/manager/Affiliates";
+import ManagerApplications from "./pages/manager/Applications";
+import ManagerStatements from "./pages/manager/Statements";
+import ManagerSettings from "./pages/manager/Settings";
+import Managers from "./pages/admin/Managers";
+import ManagerDetail from "./pages/admin/ManagerDetail";
 
 // Growth partners share the portal with affiliates but earn on their own
 // terms, so a few pages differ by kind.
@@ -93,6 +101,27 @@ function useUnreadChats(enabled: boolean) {
   return unread;
 }
 
+// The Affiliate Programme Manager's area (/manager).
+function ManagerArea() {
+  const { manager, ready, signOut } = useAuth();
+  if (!ready) return <Loading />;
+  if (!manager) return <Navigate to="/manager/login" replace />;
+  return (
+    <Shell
+      badge="Programme Manager"
+      who={`${manager.first_name} ${manager.last_name}`}
+      onSignOut={() => signOut("manager")}
+      nav={[
+        { to: "/manager", label: "Dashboard", icon: <LayoutDashboard size={15} />, end: true },
+        { to: "/manager/applications", label: "Applications", icon: <Inbox size={15} /> },
+        { to: "/manager/affiliates", label: "Affiliates", icon: <Users size={15} /> },
+        { to: "/manager/statements", label: "Statements", icon: <FileText size={15} /> },
+        { to: "/manager/settings", label: "Settings", icon: <SettingsIcon size={15} /> },
+      ]}
+    />
+  );
+}
+
 function AdminArea() {
   const { admin, ready, signOut } = useAuth();
   const unreadChats = useUnreadChats(!!admin);
@@ -107,6 +136,7 @@ function AdminArea() {
         { to: "/admin", label: "Overview", icon: <BarChart3 size={15} />, end: true },
         { to: "/admin/businesses", label: "Businesses", icon: <Building2 size={15} /> },
         { to: "/admin/affiliates", label: "Affiliates & partners", icon: <Users size={15} /> },
+        { to: "/admin/managers", label: "Managers", icon: <Briefcase size={15} /> },
         { to: "/admin/payments", label: "Payments", icon: <CreditCard size={15} /> },
         { to: "/admin/chats", label: "Support chat", icon: <MessageCircle size={15} />, badge: unreadChats },
       ]}
@@ -115,11 +145,12 @@ function AdminArea() {
 }
 
 // Signed-in visitors skip the sign-in pages.
-function Guest({ role, children }: { role: "affiliate" | "admin"; children: ReactNode }) {
-  const { affiliate, admin, ready } = useAuth();
+function Guest({ role, children }: { role: "affiliate" | "admin" | "manager"; children: ReactNode }) {
+  const { affiliate, admin, manager, ready } = useAuth();
   if (!ready) return <Loading />;
   if (role === "affiliate" && affiliate) return <Navigate to="/" replace />;
   if (role === "admin" && admin) return <Navigate to="/admin" replace />;
+  if (role === "manager" && manager) return <Navigate to="/manager" replace />;
   return <>{children}</>;
 }
 
@@ -133,6 +164,20 @@ const router = createBrowserRouter([
   { path: "/reset-password", element: <ResetPassword who="affiliate" /> },
   { path: "/admin/forgot-password", element: <ForgotPassword who="admin" /> },
   { path: "/admin/reset-password", element: <ResetPassword who="admin" /> },
+  { path: "/manager/login", element: <Guest role="manager"><ManagerLogin /></Guest> },
+  { path: "/manager/forgot-password", element: <ForgotPassword who="manager" /> },
+  { path: "/manager/reset-password", element: <ResetPassword who="manager" /> },
+  {
+    path: "/manager",
+    element: <ManagerArea />,
+    children: [
+      { index: true, element: <ManagerDashboard /> },
+      { path: "applications", element: <ManagerApplications /> },
+      { path: "affiliates", element: <ManagerAffiliates /> },
+      { path: "statements", element: <ManagerStatements /> },
+      { path: "settings", element: <ManagerSettings /> },
+    ],
+  },
   {
     path: "/",
     element: <AffiliateArea />,
@@ -153,6 +198,8 @@ const router = createBrowserRouter([
       { path: "businesses/:id", element: <BusinessDetail /> },
       { path: "affiliates", element: <Affiliates /> },
       { path: "affiliates/:id", element: <AffiliateDetail /> },
+      { path: "managers", element: <Managers /> },
+      { path: "managers/:id", element: <ManagerDetail /> },
       { path: "payments", element: <Payments /> },
       { path: "chats", element: <Chats /> },
       { path: "chats/:id", element: <Chats /> },
